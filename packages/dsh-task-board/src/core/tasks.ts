@@ -54,6 +54,12 @@ export interface TaskRecord {
   description: string
   /** The prompt sent to dsh when this task is executed. */
   prompt: string
+  /** The task's goal (what "done" means); shown in the detail view. */
+  goal?: string
+  /** Ordered execution steps; shown in the detail view. */
+  steps?: string[]
+  /** Review/approval gate: who or what must sign off before this task is done. */
+  reviewGate?: string
   /** Current column. */
   status: TaskStatus
   /** Creation instant (ms epoch). */
@@ -71,6 +77,12 @@ export interface NewTaskInput {
   title: string
   description: string
   prompt: string
+  /** The task's goal (what "done" means). */
+  goal?: string
+  /** Ordered execution steps. */
+  steps?: string[]
+  /** Review/approval gate: who or what must sign off before this task is done. */
+  reviewGate?: string
 }
 
 /** The five kanban columns, in display order. */
@@ -103,6 +115,20 @@ export function canMoveManually(_from: TaskStatus, to: TaskStatus): boolean {
   return (MANUAL_STATUSES as readonly TaskStatus[]).includes(to)
 }
 
+/** Normalize an optional ordered-step list: trimmed, blank lines dropped, undefined when empty. */
+export function normalizeSteps(steps: string[] | undefined): string[] | undefined {
+  if (steps === undefined) return undefined
+  const normalized = steps.map(step => step.trim()).filter(step => step !== '')
+  return normalized.length === 0 ? undefined : normalized
+}
+
+/** Normalize an optional single-line field: trimmed, undefined when blank. */
+export function normalizeTextField(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined
+  const trimmed = value.trim()
+  return trimmed === '' ? undefined : trimmed
+}
+
 /** Create a task from user input. */
 export function createTask(input: NewTaskInput, now: number, id: string): TaskRecord {
   return {
@@ -110,11 +136,64 @@ export function createTask(input: NewTaskInput, now: number, id: string): TaskRe
     title: input.title.trim(),
     description: input.description.trim(),
     prompt: input.prompt.trim(),
+    goal: normalizeTextField(input.goal),
+    steps: normalizeSteps(input.steps),
+    reviewGate: normalizeTextField(input.reviewGate),
     status: 'todo',
     createdAt: now,
     updatedAt: now,
     executions: [],
   }
+}
+
+/**
+ * Initial statuses an agent-ingested task may request. 'running' means the
+ * task should start a real execution as soon as it lands on the board.
+ */
+export type IngestedStatus = 'backlog' | 'todo' | 'running'
+
+/** Statuses the ingest merge accepts verbatim (everything else lands in todo). */
+const INGESTED_STATUSES: readonly TaskStatus[] = ['backlog', 'todo', 'running']
+
+/** Outcome of merging agent-ingested tasks into a ledger. */
+export interface IngestOutcome {
+  /** The merged ledger (existing rows first, then the appended rows). */
+  ledger: TaskRecord[]
+  /** Rows actually appended (ids already present were skipped). */
+  added: TaskRecord[]
+  /** Ids of appended rows the agent marked 'running'; the caller opens real executions for these. */
+  runIds: string[]
+}
+
+/**
+ * Merge agent-ingested tasks into a ledger. Idempotent by task id: a row whose
+ * id is already present is skipped entirely, so SSE re-delivery and multi-tab
+ * races can never duplicate a task. Rows marked 'running' on the wire are
+ * stored as 'todo' and reported through runIds — the caller must run them,
+ * so the running column is always backed by a live execution. Any other
+ * unexpected status lands in 'todo' instead of leaking into an
+ * execution-owned column.
+ */
+export function mergeIngestedTasks(
+  ledger: readonly TaskRecord[],
+  incoming: readonly TaskRecord[],
+): IngestOutcome {
+  const present = new Set(ledger.map(task => task.id))
+  const added: TaskRecord[] = []
+  const runIds: string[] = []
+  for (const task of incoming) {
+    if (present.has(task.id)) continue
+    present.add(task.id)
+    if (task.status === 'running') {
+      runIds.push(task.id)
+      added.push({ ...task, status: 'todo' })
+    } else if ((INGESTED_STATUSES as readonly string[]).includes(task.status)) {
+      added.push(task)
+    } else {
+      added.push({ ...task, status: 'todo' })
+    }
+  }
+  return { ledger: [...ledger, ...added], added, runIds }
 }
 
 /** Clone a task with an updated status and a fresh updatedAt. */

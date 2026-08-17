@@ -75,11 +75,11 @@ export const zh = {
   'card.scheduled': '定时',
   // 插件设置卡片（settings.plugin.item 席位）。
   'settings.title': '任务看板',
-  'settings.description': '控制看板在 agent 系统提示中的播报行为。',
+  'settings.description': '控制任务看板的 agent 收录技能与通道。',
   'settings.enabled': '启用任务看板',
   'settings.enabledHint': '关闭后隐藏侧边栏入口与看板视图。',
-  'settings.announceToAgent': '向 agent 播报任务看板',
-  'settings.announceToAgentHint': '开启：每条 agent 系统提示都会包含本看板的说明；关闭：不播报，agent 仅在用户主动提及时了解看板。',
+  'settings.announceToAgent': '在 agent 技能目录中显示收录技能',
+  'settings.announceToAgentHint': '开启：agent 技能目录显示 task-board-ingest 技能（目录仅占一行，激活时才加载完整指令）；关闭：技能不进入模型目录，仅在用户明确提及时使用。',
   'settings.inherit': '继承',
   'settings.on': '开',
   'settings.off': '关',
@@ -95,6 +95,19 @@ export const zh = {
   'settings.unsaved': '未保存',
   'settings.saveFailed': '部署未接受这些值，已保留供你修改。',
   'settings.invalidNumber': '请输入数字，留空则使用默认值。',
+  // Agent-facing structured fields (goal / steps / review gate).
+  'detail.goal': '目标',
+  'detail.steps': '执行步骤',
+  'detail.reviewGate': '审核门禁',
+  'new.goal': '目标',
+  'new.goalPlaceholder': '这个任务要达成什么（可选）',
+  'new.steps': '执行步骤',
+  'new.stepsPlaceholder': '每行一个步骤（可选）',
+  'new.reviewGate': '审核门禁',
+  'new.reviewGatePlaceholder': '完成前需要谁或什么把关（可选）',
+  'card.reviewGate': '门禁',
+  'settings.agentBridge': 'Agent 收录通道',
+  'settings.agentBridgeHint': '开：宿主注册 task_board_add_tasks 工具与推送通道，对话中的任务可由 agent 整理后自动写入看板；关：仅手动建任务。',
 } satisfies Record<string, string>
 
 /** en dictionary, complete against the zh key set. */
@@ -167,11 +180,11 @@ export const en: Record<keyof typeof zh, string> = {
   'card.scheduled': 'scheduled',
   // Plugin settings card (the `settings.plugin.item` seat).
   'settings.title': 'Task Board',
-  'settings.description': 'How the board announces itself in each agent system prompt.',
+  'settings.description': 'The board\'s agent ingest skill and channel.',
   'settings.enabled': 'Enable the task board',
   'settings.enabledHint': 'When off, the sidebar entry and board view are hidden.',
-  'settings.announceToAgent': 'Announce the task board to agents',
-  'settings.announceToAgentHint': 'On: every agent system prompt includes a note about this board. Off: no announcement; agents learn about the board only when you mention it.',
+  'settings.announceToAgent': 'Show the ingest skill in agent catalogs',
+  'settings.announceToAgentHint': 'On: the task-board-ingest skill appears in agent skill catalogs (one catalog line; full instructions load only on activation). Off: the skill stays out of model catalogs and is used only when you mention it explicitly.',
   'settings.inherit': 'Inherit',
   'settings.on': 'On',
   'settings.off': 'Off',
@@ -187,6 +200,19 @@ export const en: Record<keyof typeof zh, string> = {
   'settings.unsaved': 'Unsaved',
   'settings.saveFailed': 'The deployment did not accept these values; they were left for you to correct.',
   'settings.invalidNumber': 'Enter a number, or leave blank to use the default.',
+  // Agent-facing structured fields (goal / steps / review gate).
+  'detail.goal': 'Goal',
+  'detail.steps': 'Steps',
+  'detail.reviewGate': 'Review Gate',
+  'new.goal': 'Goal',
+  'new.goalPlaceholder': 'What this task must achieve (optional)',
+  'new.steps': 'Steps',
+  'new.stepsPlaceholder': 'One step per line (optional)',
+  'new.reviewGate': 'Review Gate',
+  'new.reviewGatePlaceholder': 'Who or what must sign off before done (optional)',
+  'card.reviewGate': 'gate',
+  'settings.agentBridge': 'Agent ingest channel',
+  'settings.agentBridgeHint': 'On: the host registers the task_board_add_tasks tool and the push channel, so agents can organize conversation tasks onto the board. Off: manual task creation only.',
 }
 
 /** The dictionary key union. */

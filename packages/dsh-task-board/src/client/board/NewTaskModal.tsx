@@ -1,9 +1,11 @@
 /**
- * New-task modal: title + description + the prompt that execution will send.
- * Creates through the controller (which persists immediately).
+ * New-task modal: title + description + goal/steps/review gate + the prompt
+ * that execution will send. Creates through the controller (which persists
+ * immediately).
  */
 import { useState } from 'react'
 import type { BoardController } from '../../core/controller.ts'
+import { normalizeSteps, normalizeTextField } from '../../core/tasks.ts'
 import { t } from '../locales.ts'
 import css from '../board.module.css'
 
@@ -11,11 +13,21 @@ import css from '../board.module.css'
 export function NewTaskModal({ controller, onClose }: { controller: BoardController; onClose: () => void }) {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
+  const [goal, setGoal] = useState('')
+  const [steps, setSteps] = useState('')
+  const [reviewGate, setReviewGate] = useState('')
   const [prompt, setPrompt] = useState('')
   const [error, setError] = useState<string | undefined>(undefined)
 
   const submit = (): void => {
-    const task = controller.createTask({ title, description, prompt })
+    const task = controller.createTask({
+      title,
+      description,
+      prompt,
+      goal: normalizeTextField(goal),
+      steps: normalizeSteps(steps.split('\n')),
+      reviewGate: normalizeTextField(reviewGate),
+    })
     if (task === undefined) {
       setError(t('new.required'))
       return
@@ -52,6 +64,38 @@ export function NewTaskModal({ controller, onClose }: { controller: BoardControl
             value={description}
             placeholder={t('new.descriptionPlaceholder')}
             onChange={event => { setDescription(event.target.value) }}
+          />
+        </label>
+
+        <label className={css.field}>
+          <span className={css.fieldLabel}>{t('new.goal')}</span>
+          <input
+            className={css.input}
+            value={goal}
+            placeholder={t('new.goalPlaceholder')}
+            onChange={event => { setGoal(event.target.value) }}
+          />
+        </label>
+
+        <label className={css.field}>
+          <span className={css.fieldLabel}>{t('new.steps')}</span>
+          <textarea
+            className={css.input}
+            rows={3}
+            value={steps}
+            placeholder={t('new.stepsPlaceholder')}
+            onChange={event => { setSteps(event.target.value) }}
+          />
+        </label>
+
+        <label className={css.field}>
+          <span className={css.fieldLabel}>{t('new.reviewGate')}</span>
+          <textarea
+            className={css.input}
+            rows={2}
+            value={reviewGate}
+            placeholder={t('new.reviewGatePlaceholder')}
+            onChange={event => { setReviewGate(event.target.value) }}
           />
         </label>
 

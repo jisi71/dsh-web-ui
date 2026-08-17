@@ -47,6 +47,11 @@
     - id: ssh
       name: '@linxin666/dsh-ssh'
 
+# from ../dsh-file-drop
+- insert:
+    - id: ui-file-drop
+      name: '@linxin666/dsh-file-drop'
+
 # from ../skins/skin-center (via ../dsh-skins)
 - insert:
     - id: ui-skin-center

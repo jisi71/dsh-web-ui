@@ -16,6 +16,8 @@ export interface TaskBoardSettings {
   enabled?: boolean
   /** Whether the board announces itself in every agent's system prompt. */
   announceToAgent?: boolean
+  /** Whether the host registers the agent ingest tool + push channel. */
+  agentBridge?: boolean
 }
 
 /** What the task-board card renders. */
@@ -24,6 +26,8 @@ export interface TaskBoardSettingsCardState extends CardShell {
   enabled: CardFieldState
   /** System-prompt announcement flag. */
   announceToAgent: CardFieldState
+  /** Agent ingest tool + push channel flag. */
+  agentBridge: CardFieldState
 }
 
 /** The registration-side face the card's slot entry injects. */
@@ -44,6 +48,7 @@ export class TaskBoardSettingsCardController {
     this.form = new CardForm(scope, [
       booleanField('enabled'),
       booleanField('announceToAgent'),
+      booleanField('agentBridge'),
     ])
     this.store = this.form.bind(() => this.projection())
   }
@@ -53,6 +58,7 @@ export class TaskBoardSettingsCardController {
       ...this.form.shell(),
       enabled: this.form.field('enabled'),
       announceToAgent: this.form.field('announceToAgent'),
+      agentBridge: this.form.field('agentBridge'),
     }
   }
 
@@ -118,6 +124,18 @@ export function TaskBoardSettingsCard(props: TaskBoardSettingsCardProps) {
         {...state.announceToAgent}
         onEdit={(text) => { props.edit('announceToAgent', text) }}
         onReset={() => { props.resetField('announceToAgent') }}
+      />
+      <BooleanField
+        id="settings-task-board-agent-bridge"
+        label={t('settings.agentBridge')}
+        hint={t('settings.agentBridgeHint')}
+        inheritLabel={t('settings.inherit')}
+        onLabel={t('settings.on')}
+        offLabel={t('settings.off')}
+        {...fieldProps}
+        {...state.agentBridge}
+        onEdit={(text) => { props.edit('agentBridge', text) }}
+        onReset={() => { props.resetField('agentBridge') }}
       />
     </PluginSettingsCard>
   )

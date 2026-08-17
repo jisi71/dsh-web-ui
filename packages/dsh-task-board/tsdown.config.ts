@@ -13,5 +13,10 @@
 import { clientBundle } from '../../shared/tsdown.client.ts'
 
 export default clientBundle('@linxin666/dsh-client-ui-task-board', ['src/index.ts', 'src/invariant.ts'], {
-  libExternal: ['@deepseek-ai/dsh-settings'],
+  libExternal: [
+    '@deepseek-ai/dsh-host-webserver',
+    '@deepseek-ai/dsh-settings',
+    '@deepseek-ai/dsh-skill',
+    '@deepseek-ai/dsh-tools',
+  ],
 })

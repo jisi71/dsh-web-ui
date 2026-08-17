@@ -8,7 +8,7 @@
  * shell fails the whole boot when a plugin apply throws, and an external
  * plugin must not take the GUI down.
  */
-import type { ClientContext, SessionId, SettingsScope, SettingsScopeSpec, WorkspaceId } from '@deepseek-ai/dsh-client-runtime/client'
+import type { ClientContext, ISessions, IWorkspaces, SessionId, SettingsScope, SettingsScopeSpec, WorkspaceId } from '@deepseek-ai/dsh-client-runtime/client'
 import type { ConnectionHandle } from '@deepseek-ai/dsh-client-connection/client'
 import type {} from '@deepseek-ai/dsh-client-ui-slots'
 // Type-only: pulls the locale plugin's Context merge (ctx.locale) and its
@@ -20,6 +20,7 @@ import { BoardController } from '../core/controller.ts'
 import { ExecutionService } from '../core/execution.ts'
 import { SchedulerService } from '../core/scheduler.ts'
 import { LocalStorageTaskStore } from '../core/store.ts'
+import { startAgentBridge } from './agent-bridge.ts'
 import { mountBoard } from './board-mount.tsx'
 import { mountSidebarEntry } from './sidebar-entry.ts'
 import { TaskBoardSettingsCard, TaskBoardSettingsCardController, type TaskBoardSettings } from './TaskBoardSettingsCard.tsx'
@@ -96,8 +97,13 @@ export function apply(ctx: ClientContext): void {
   let uiDisposer: (() => void) | undefined
   const mountUi = (): void => {
     if (uiDisposer !== undefined) return
-    const sessions = ctx.sessions
-    const workspaces = ctx.workspaces
+    // ctx.get + explicit contract types instead of the ambient ctx.sessions /
+    // ctx.workspaces properties: the host half of this package pulls
+    // dsh-session types into the shared build program, whose host-side
+    // Context.sessions augmentation conflicts with the browser ISessions
+    // merge (the same structural-cast convention dsh-remote-web-ui uses).
+    const sessions = ctx.get('sessions') as unknown as ISessions
+    const workspaces = ctx.get('workspaces') as unknown as IWorkspaces
     const connection = ctx.get('connection') as ConnectionHandle
 
     // Core wiring: real runtime faces into the framework-free services.
@@ -151,6 +157,16 @@ export function apply(ctx: ClientContext): void {
     })
     scheduler.start()
 
+    // Agent bridge: subscribe the board to the host's SSE task stream so
+    // task_board_add_tasks results land without a reload. The same settings
+    // namespace gates the host half; an unavailable scope falls back to the
+    // composition default (on).
+    const settingsSnapshot = settingsScope.getSnapshot()
+    const agentBridge = settingsSnapshot.status === 'ready'
+      ? settingsSnapshot.value?.agentBridge ?? true
+      : true
+    const bridgeDispose = agentBridge ? startAgentBridge(controller) : undefined
+
     const disposers: Array<() => void> = []
     try {
       disposers.push(mountSidebarEntry(controller))
@@ -162,6 +178,7 @@ export function apply(ctx: ClientContext): void {
 
     uiDisposer = () => {
       for (const dispose of disposers.splice(0)) dispose()
+      bridgeDispose?.()
       scheduler.dispose()
       controller.dispose()
       uiDisposer = undefined

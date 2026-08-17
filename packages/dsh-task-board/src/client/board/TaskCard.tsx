@@ -44,6 +44,9 @@ export function TaskCard({ task, onClick }: { task: TaskRecord; onClick: () => v
             {t('card.scheduled')}
           </span>
         )}
+        {(task.reviewGate ?? '') !== '' && (
+          <span className={css.cardReview} title={task.reviewGate}>{t('card.reviewGate')}</span>
+        )}
         {latest !== undefined && (
           <span className={css.cardRun} data-result={latest.result}>
             {runs} {t('board.runs')}

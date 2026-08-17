@@ -126,6 +126,45 @@ describe('InMemoryTaskStore', () => {
   })
 })
 
+describe('structured-field persistence', () => {
+  it('round-trips goal/steps/reviewGate through storage', () => {
+    const storage = new FakeStorage()
+    const store = new LocalStorageTaskStore('k', storage)
+    const task = createTask(
+      { title: 'A', description: '', prompt: '', goal: '上线', steps: ['准备', '部署'], reviewGate: 'leader 复核' },
+      1,
+      't-1',
+    )
+    store.save([task])
+    const loaded = store.load()[0]
+    expect(loaded.goal).toBe('上线')
+    expect(loaded.steps).toEqual(['准备', '部署'])
+    expect(loaded.reviewGate).toBe('leader 复核')
+  })
+
+  it('keeps legacy tasks without the new fields intact', () => {
+    const raw = JSON.stringify([createTask({ title: 'A', description: '', prompt: '' }, 1, 't-1')])
+    const parsed = parseLedger(raw)
+    expect(parsed[0].goal).toBeUndefined()
+    expect(parsed[0].steps).toBeUndefined()
+    expect(parsed[0].reviewGate).toBeUndefined()
+  })
+
+  it('drops rows whose structured fields carry the wrong type', () => {
+    const valid = createTask({ title: 'ok', description: '', prompt: '' }, 1, 't-1')
+    const raw = [
+      valid,
+      { ...valid, id: 't-2', goal: 42 },
+      { ...valid, id: 't-3', reviewGate: true },
+      { ...valid, id: 't-4', steps: 'not-a-list' },
+      { ...valid, id: 't-5', steps: ['ok', 3] },
+    ]
+    const parsed = parseLedger(JSON.stringify(raw))
+    expect(parsed).toHaveLength(1)
+    expect(parsed[0].id).toBe('t-1')
+  })
+})
+
 describe('schedule persistence', () => {
   it('round-trips a task with a schedule rule through storage', () => {
     const storage = new FakeStorage()

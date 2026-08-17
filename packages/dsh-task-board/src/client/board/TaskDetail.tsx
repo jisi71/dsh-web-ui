@@ -198,6 +198,31 @@ export function TaskDetail({ controller, task }: { controller: BoardController; 
             <p className={css.detailText}>{current.description !== '' ? current.description : '—'}</p>
           </section>
 
+          {(current.goal ?? '') !== '' && (
+            <section className={css.detailSection}>
+              <h4>{t('detail.goal')}</h4>
+              <p className={css.detailText}>{current.goal}</p>
+            </section>
+          )}
+
+          {current.steps !== undefined && current.steps.length > 0 && (
+            <section className={css.detailSection}>
+              <h4>{t('detail.steps')}</h4>
+              <ol className={css.stepList}>
+                {current.steps.map((step, index) => (
+                  <li key={index} className={css.stepItem}>{step}</li>
+                ))}
+              </ol>
+            </section>
+          )}
+
+          {(current.reviewGate ?? '') !== '' && (
+            <section className={css.detailSection}>
+              <h4>{t('detail.reviewGate')}</h4>
+              <p className={css.detailText}>{current.reviewGate}</p>
+            </section>
+          )}
+
           <section className={css.detailSection}>
             <h4>{t('detail.prompt')}</h4>
             <pre className={css.promptBlock}>{current.prompt !== '' ? current.prompt : current.title}</pre>

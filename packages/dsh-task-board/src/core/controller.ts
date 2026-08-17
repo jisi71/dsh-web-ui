@@ -12,7 +12,7 @@ import { ExecutionService, type ExecutionEvent } from './execution.ts'
 import { isValidCron, nextRunAtMs } from './schedule.ts'
 import type { TaskStore } from './store.ts'
 import {
-  createTask, settleExecution, startExecution, withSchedule, withStatus,
+  createTask, mergeIngestedTasks, settleExecution, startExecution, withSchedule, withStatus,
   type NewTaskInput, type TaskRecord, type TaskStatus,
 } from './tasks.ts'
 
@@ -186,6 +186,26 @@ export class BoardController {
     this.tasks = this.tasks.filter(task => task.id !== id)
     if (this.selectedTaskId === id) this.selectedTaskId = undefined
     this.persistAndNotify()
+  }
+
+  /**
+   * Ingest tasks pushed by the agent bridge (host tool + SSE fan-out).
+   * Idempotent by task id, so re-delivered frames can never duplicate a row.
+   * The store is re-read first so a second tab's writes are seen and deduped
+   * even when this tab's memory is stale. Rows the agent marked 'running' are
+   * stored as 'todo' and handed to the real execution path immediately, so the
+   * running column is always backed by a live session.
+   * @param incoming - the delivered task rows (already validated by the caller).
+   * @returns the rows that were actually appended.
+   */
+  ingestTasks(incoming: readonly TaskRecord[]): { added: TaskRecord[] } {
+    const fresh = this.deps.store.load()
+    const { ledger, added, runIds } = mergeIngestedTasks(fresh, incoming)
+    if (added.length === 0) return { added: [] }
+    this.tasks = ledger
+    this.persistAndNotify()
+    for (const id of runIds) void this.runTask(id)
+    return { added }
   }
 
   // --- scheduling ---------------------------------------------------------------

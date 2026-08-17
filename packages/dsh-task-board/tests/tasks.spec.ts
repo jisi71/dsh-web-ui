@@ -1,9 +1,10 @@
 /**
- * Pure task-domain tests: creation, status transitions, execution settlement.
+ * Pure task-domain tests: creation, status transitions, execution settlement,
+ * and the agent-ingest merge.
  */
 import { describe, expect, it } from 'vitest'
 import {
-  canMoveManually, createTask, executionLabel, settleExecution, startExecution, withSchedule, withStatus,
+  canMoveManually, createTask, executionLabel, mergeIngestedTasks, normalizeSteps, normalizeTextField, settleExecution, startExecution, withSchedule, withStatus,
 } from '../src/core/tasks.ts'
 
 const NOW = 1_700_000_000_000
@@ -156,5 +157,82 @@ describe('withSchedule', () => {
     expect(cleared.schedule?.enabled).toBe(true)
     expect(cleared.schedule?.cron).toBe('0 9 * * *')
     expect(cleared.schedule?.nextRunAt).toBeUndefined()
+  })
+})
+
+describe('createTask structured fields', () => {
+  it('keeps trimmed goal and review gate, and drops blank ones', () => {
+    const task = createTask(
+      { title: 'x', description: '', prompt: '', goal: '  上线发布  ', reviewGate: '  leader 复核 ' },
+      NOW,
+      't-1',
+    )
+    expect(task.goal).toBe('上线发布')
+    expect(task.reviewGate).toBe('leader 复核')
+  })
+
+  it('turns a blank goal/review gate into undefined', () => {
+    const task = createTask({ title: 'x', description: '', prompt: '', goal: '   ', reviewGate: '' }, NOW, 't-1')
+    expect(task.goal).toBeUndefined()
+    expect(task.reviewGate).toBeUndefined()
+  })
+
+  it('normalizes steps: trimmed, blanks dropped, undefined when empty', () => {
+    const task = createTask(
+      { title: 'x', description: '', prompt: '', steps: ['  准备环境  ', '', ' 部署 ', '   '] },
+      NOW,
+      't-1',
+    )
+    expect(task.steps).toEqual(['准备环境', '部署'])
+    expect(createTask({ title: 'x', description: '', prompt: '', steps: ['  '] }, NOW, 't-2').steps).toBeUndefined()
+    expect(createTask({ title: 'x', description: '', prompt: '' }, NOW, 't-3').steps).toBeUndefined()
+  })
+})
+
+describe('normalize helpers', () => {
+  it('normalizeTextField trims and blanks to undefined', () => {
+    expect(normalizeTextField('  abc  ')).toBe('abc')
+    expect(normalizeTextField('   ')).toBeUndefined()
+    expect(normalizeTextField(undefined)).toBeUndefined()
+  })
+
+  it('normalizeSteps trims, drops blanks, and returns undefined when empty', () => {
+    expect(normalizeSteps([' a ', '', 'b'])).toEqual(['a', 'b'])
+    expect(normalizeSteps([])).toBeUndefined()
+    expect(normalizeSteps(undefined)).toBeUndefined()
+  })
+})
+
+describe('mergeIngestedTasks', () => {
+  it('appends new rows and skips ids already present', () => {
+    const ledger = [createTask({ title: 'a', description: '', prompt: '' }, 1, 't-1')]
+    const outcome = mergeIngestedTasks(ledger, [
+      createTask({ title: 'a again', description: '', prompt: '' }, 2, 't-1'),
+      createTask({ title: 'b', description: '', prompt: '' }, 2, 't-2'),
+    ])
+    expect(outcome.added).toHaveLength(1)
+    expect(outcome.added[0].id).toBe('t-2')
+    expect(outcome.ledger.map(task => task.id)).toEqual(['t-1', 't-2'])
+  })
+
+  it('does not mutate the input ledger', () => {
+    const ledger = [createTask({ title: 'a', description: '', prompt: '' }, 1, 't-1')]
+    mergeIngestedTasks(ledger, [createTask({ title: 'b', description: '', prompt: '' }, 2, 't-2')])
+    expect(ledger).toHaveLength(1)
+  })
+
+  it('lands running-marked rows as todo and reports their ids', () => {
+    const running = { ...createTask({ title: 'run me', description: '', prompt: '' }, 2, 't-9'), status: 'running' as const }
+    const outcome = mergeIngestedTasks([], [running])
+    expect(outcome.added[0].status).toBe('todo')
+    expect(outcome.runIds).toEqual(['t-9'])
+  })
+
+  it('keeps backlog/todo statuses and coerces anything else to todo', () => {
+    const backlog = { ...createTask({ title: 'b', description: '', prompt: '' }, 2, 't-b'), status: 'backlog' as const }
+    const done = { ...createTask({ title: 'd', description: '', prompt: '' }, 2, 't-d'), status: 'done' as const }
+    const outcome = mergeIngestedTasks([], [backlog, done])
+    expect(outcome.added.map(task => task.status)).toEqual(['backlog', 'todo'])
+    expect(outcome.runIds).toEqual([])
   })
 })

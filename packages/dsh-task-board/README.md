@@ -29,18 +29,33 @@
   （分 时 日 月 周，支持 `*` / `*/n` / `a-b` / 逗号列表）+ 常用预设（每天 09:00、
   每小时、每 10 分钟、每周一 09:00）；启用即计算并持久化「下次运行时间」，卡片显示
   定时 标识；到点自动走真实执行链路（同手动执行），执行会话照常可跳转。
-- **系统提示词注入**：host 半边（`src/index.ts`）通过 `SystemPrompt.section` 注册
-  `plugin:task-board` 段（order 200），向每个 agent 声明本插件存在、能力与限制——
-  插件在组合中（mount 后重启 DSH）即注入，移出组合（unmount 后重启）即消失，
-  agent 无需任何外部文档就能知道如何与本看板协作。
+- **结构化任务字段**：任务除标题/描述/执行 Prompt 外，可携带**目标**（goal）、
+  **执行步骤**（steps，有序列表）与**审核门禁**（reviewGate，完成前需要谁/什么把关）；
+  详情页分区展示，带门禁的卡片显示「门禁」标识，新建表单同样可填。
+- **对话任务收录（Agent 通道）**：用户在对话中说「把对话中的任务加入任务看板」等指令后，
+  agent 激活收录技能 `task-board-ingest`，按技能指令派生一个上下文干净的子 agent
+  梳理对话，产出结构化任务并调用宿主工具 `task_board_add_tasks`；任务先落入宿主
+  收件箱（`~/.dsh/dsh-task-board-inbox.json`），经 SSE 推送到打开的看板标签页自动
+  落板（按 id 去重、浏览器确认后宿主清除暂存；标签页未打开时任务暂存宿主，下次
+  打开自动补投）。status 可取待规划/待办/立即开工（立即开工 = 落板即走真实执行
+  链路、消耗 API 额度）。
+- **技能形态（低上下文占用）**：收录流程以 runtime skill（`ctx.skills.register`）
+  注册——每个 agent 会话只承担技能目录里的一行摘要（name + description），完整
+  指令（子 agent 梳理流程、字段语义、状态语义、工具用法）只在技能被激活时才加载
+  进上下文，不在每条对话的系统提示词里重复计费。`announceToAgent` 关闭时技能不
+  进入模型目录（仅用户显式调用）。
 
 ## 目录结构
 
 ```
 package.json / tsconfig.json / tsdown.config.ts   # 独立仓库构建
 build/tsdown.client.ts + build/web/src/platform.ts # 从 DSH checkout 复制的 client bundle 预设（与运行版本保持同步）
-src/index.ts / src/invariant.ts                    # host 半边：仅注入 SystemPrompt section（其余无行为）
-src/client/index.ts                                # apply(ctx)：接线 runtime 服务 + 挂载 DOM
+src/index.ts / src/invariant.ts                    # host 半边：收录技能（ctx.skills.register）+ 工具/SSE 路由注册
+src/tools.ts                                       # host 工具 task_board_add_tasks（defineTool）
+src/routes.ts                                      # host 路由：SSE 任务推送 + ACK（loopback 护栏）
+src/host-inbox.ts                                  # host 暂存队列（~/.dsh/dsh-task-board-inbox.json）
+src/client/index.ts                                # apply(ctx)：接线 runtime 服务 + 挂载 DOM + agent 通道
+src/client/agent-bridge.ts                         # 浏览器端 EventSource 订阅 + 落板 + ACK
 src/client/sidebar-entry.ts                        # 侧边栏入口注入（自愈式 MutationObserver）
 src/client/board-mount.tsx                         # 中间列看板挂载 + 显隐切换
 src/client/board/*.tsx                             # React 看板视图（列/卡片/详情/新建/确认）
@@ -82,6 +97,11 @@ scripts/dsh-task-board.js                          # 一键挂载/卸载/状态 
   页面加载早期（会话列表基线未就绪）不触发，避免误执行。限制：需要标签页保持打开
   （关闭期间错过的调度按「错过即跳过」处理，下次打开时只补跑已顺延的到期任务）；
   任务处于「进行中」时到点跳过本次，等下一个 cron 匹配点。
+- **收录流程用技能而非系统提示词**：`SystemPrompt.section` 会把整段说明计进每一条
+  agent 对话的上下文；runtime skill 的目录行只有 name + description 一行，完整
+  指令（派子 agent 梳理、结构化字段、状态语义、工具用法）在激活时才加载——省掉
+  每次对话重复计费，又保留「用户说触发语 → 自动走流程」的体验（宿主侧注册见
+  `src/index.ts` 的 `ctx.skills.register`）。
 
 ## 安装
 

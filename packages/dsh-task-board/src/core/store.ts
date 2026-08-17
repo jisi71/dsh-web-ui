@@ -43,6 +43,14 @@ function isTaskRecordShape(value: unknown): value is Omit<TaskRecord, 'status'> 
   if (typeof record.title !== 'string') return false
   if (typeof record.description !== 'string') return false
   if (typeof record.prompt !== 'string') return false
+  // The optional agent-facing fields: absent rows stay valid; present rows
+  // must carry the right type or the whole row is dropped on parse.
+  if (record.goal !== undefined && typeof record.goal !== 'string') return false
+  if (record.reviewGate !== undefined && typeof record.reviewGate !== 'string') return false
+  if (record.steps !== undefined) {
+    if (!Array.isArray(record.steps)) return false
+    if (record.steps.some(step => typeof step !== 'string')) return false
+  }
   if (typeof record.createdAt !== 'number') return false
   if (typeof record.updatedAt !== 'number') return false
   if (!Array.isArray(record.executions)) return false

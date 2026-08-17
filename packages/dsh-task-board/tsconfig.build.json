@@ -5,7 +5,14 @@
     "declaration": true,
     "emitDeclarationOnly": true,
     "rootDir": "src",
-    "outDir": "lib/types"
+    "outDir": "lib/types",
+    // The src-only emit program needs the node ambient types explicitly:
+    // the base tsconfig's empty `types` list excludes auto-inclusion, and the
+    // typecheck program only picked @types/node up through vitest's types in
+    // the tests (the host half imports node:fs/http/crypto directly).
+    "types": [
+      "node"
+    ]
   },
   "include": [
     "src/**/*.ts",
